@@ -134,7 +134,7 @@ const TypeEvents = () => {
   return (
     <>
       <Container className="container panel-gris">
-        <h2 className="mt-4 text-center">Tipos de eventos</h2>
+        <h2 className="mt-4 text-center">Tipos de Eventos</h2>
         <hr />
         <div className="row mb-4">
           <div className="col-12">
