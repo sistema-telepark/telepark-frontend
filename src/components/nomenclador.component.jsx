@@ -5,6 +5,7 @@ import utils from '../utils/utils';
 import { enfermedadRepository } from '../services/enfermedad.service';
 import { medicamentoRepository } from '../services/medicamento.service';
 import { obrasocialRepository } from '../services/obrasocial.service';
+import { factorGlobalRepository } from '../services/factor-global.service';
 import { CheckIcon, CloseIcon, AddIcon, EditIcon, DeleteIcon } from './icons/icons-nomenclador';
 import ErrorFallbackInline from './error-boundary/error-fallback-inline.component';
 import LoadingSpinner from './shared/loading-spinner';
@@ -16,6 +17,9 @@ const Nomenclador = () => {
   const [enfermedades, setEnfermedades] = useState([]);
   const [medicamentos, setMedicamentos] = useState([]);
   const [obrasociales, setObrasociales] = useState([]);
+  const [factoresGlobales, setFactoresGlobales] = useState([]);
+  const [nombreFactorGlobal, setNombreFactorGlobal] = useState('');
+  const [idFactorGlobalEditado, setIdFactorGlobalEditado] = useState('');
   const [campo, setCampo] = useState({
     enfermedad: '',
     medicamento: '',
@@ -31,14 +35,16 @@ const Nomenclador = () => {
   useEffect(() => {
     setLoading(true);
     setLoadError(null);
-    Promise.all([getEnfermedad(), getMedicamento(), getObrasocial()])
+    Promise.all([getEnfermedad(), getMedicamento(), getObrasocial(), getFactoresGlobales()])
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
 
   const recargar = () => {
     setLoadError(null);
-    Promise.all([getEnfermedad(), getMedicamento(), getObrasocial()]).catch(() => {});
+    Promise.all([getEnfermedad(), getMedicamento(), getObrasocial(), getFactoresGlobales()]).catch(
+      () => {}
+    );
   };
 
   const getEnfermedad = async () => {
@@ -68,6 +74,62 @@ const Nomenclador = () => {
       setLoadError(null);
     } else {
       setLoadError(response?.error || 'No se pudieron cargar los datos.');
+    }
+  };
+
+  const getFactoresGlobales = async () => {
+    const response = await factorGlobalRepository.getAll();
+    if (response?.success) {
+      const data = response.data?.results ?? response.data ?? [];
+      setFactoresGlobales(Array.isArray(data) ? data : []);
+      setLoadError(null);
+    } else {
+      setLoadError(response?.error || 'No se pudieron cargar los datos.');
+    }
+  };
+
+  const cancelarEdicionFactorGlobal = () => {
+    setNombreFactorGlobal('');
+    setIdFactorGlobalEditado('');
+  };
+
+  const editarFactorGlobal = (factor) => {
+    setNombreFactorGlobal(factor.nombre);
+    setIdFactorGlobalEditado(factor.id_factor_global);
+  };
+
+  const guardarFactorGlobal = async () => {
+    const nombre = nombreFactorGlobal.trim();
+    if (!nombre) return;
+
+    const response = await factorGlobalRepository.update(idFactorGlobalEditado, { nombre });
+    if (response?.success) {
+      await getFactoresGlobales();
+      utils.notificacionGuardar();
+      cancelarEdicionFactorGlobal();
+    }
+  };
+
+  const cargarNuevoFactorGlobal = async () => {
+    const nombre = nombreFactorGlobal.trim();
+    if (!nombre) return;
+
+    const response = await factorGlobalRepository.create({ nombre });
+    if (response?.success) {
+      await getFactoresGlobales();
+      utils.notificacionGuardar();
+      cancelarEdicionFactorGlobal();
+    }
+  };
+
+  const eliminarFactorGlobal = async (_tipo, id) => {
+    const response = await factorGlobalRepository.delete(id);
+    if (response?.success) {
+      await getFactoresGlobales();
+      showToast('success', 'Eliminado con éxito');
+      if (String(idFactorGlobalEditado) === String(id)) {
+        cancelarEdicionFactorGlobal();
+      }
     }
   };
 
@@ -227,7 +289,7 @@ const Nomenclador = () => {
       </div>
 
       <div className="row">
-        <div className="mt-3 mb-4 col-12 col-md-12 col-lg-4 col-xl-4">
+        <div className="mt-3 mb-4 col-12 col-md-6">
           <div className="row">
             <div className="mb-2 col-12 col-md-12 col-lg-12 col-xl-12 input-group">
               <input
@@ -337,7 +399,7 @@ const Nomenclador = () => {
           </div>
         </div>
 
-        <div className="mt-3 col-12 col-md-12 col-lg-4 col-xl-4">
+        <div className="mt-3 mb-4 col-12 col-md-6">
           <div className="row">
             <div className="mb-2 col-12 col-md-12 col-lg-12 col-xl-12 input-group">
               <input
@@ -447,7 +509,7 @@ const Nomenclador = () => {
           </div>
         </div>
 
-        <div className="mt-3 col-12 col-md-12 col-lg-4 col-xl-4">
+        <div className="mt-3 mb-4 col-12 col-md-6">
           <div className="row">
             <div className="col-12 col-md-12 col-lg-12 col-xl-12 input-group">
               <input
@@ -566,6 +628,107 @@ const Nomenclador = () => {
                           </td>
                         </tr>
                       ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div className="mt-3 mb-4 col-12 col-md-6">
+          <div className="row">
+            <div className="mb-2 col-12 input-group">
+              <input
+                type="text"
+                className="form-control"
+                placeholder="Factor global..."
+                aria-label="Nombre del factor global de inasistencias"
+                value={nombreFactorGlobal}
+                onChange={(e) => setNombreFactorGlobal(e.target.value)}
+              />
+              {idFactorGlobalEditado !== '' ? (
+                <span>
+                  <button
+                    type="button"
+                    className="btn btn-azul"
+                    onClick={guardarFactorGlobal}
+                    aria-label="Guardar factor global"
+                  >
+                    <CheckIcon />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-rojo"
+                    onClick={cancelarEdicionFactorGlobal}
+                    aria-label="Cancelar edición del factor global"
+                  >
+                    <CloseIcon />
+                  </button>
+                </span>
+              ) : (
+                isSuperuser && (
+                  <button
+                    type="button"
+                    className="btn btn-azul"
+                    onClick={cargarNuevoFactorGlobal}
+                    aria-label="Agregar factor global"
+                  >
+                    <AddIcon />
+                  </button>
+                )
+              )}
+            </div>
+          </div>
+          <br />
+          <div className="row">
+            <div className={'col-12 ' + styles.scrollableTable}>
+              <div className="table-responsive">
+                <table
+                  className={
+                    'table table-bordered table-hover shadow table-striped ' + styles.tableFullWidth
+                  }
+                >
+                  <thead>
+                    <tr>
+                      <th scope="col">Factor global</th>
+                      <th scope="col">Acción</th>
+                    </tr>
+                  </thead>
+                  <tbody className={styles.tableBodyMiddle}>
+                    {factoresGlobales.map((factor) => (
+                      <tr key={factor.id_factor_global}>
+                        <td data-th="Factor global">{factor.nombre}</td>
+                        <td data-th="Acción">
+                          {isSuperuser && (
+                            <div className={actionStyles.rowActions}>
+                              <button
+                                type="button"
+                                className="btn btn-verde"
+                                title="Editar"
+                                onClick={() => editarFactorGlobal(factor)}
+                                aria-label={`Editar factor global: ${factor.nombre}`}
+                              >
+                                <EditIcon />
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-rojo"
+                                title="Eliminar"
+                                onClick={() =>
+                                  utils.notificacionEliminar(
+                                    'factor global',
+                                    factor.id_factor_global,
+                                    eliminarFactorGlobal
+                                  )
+                                }
+                                aria-label={`Eliminar factor global: ${factor.nombre}`}
+                              >
+                                <DeleteIcon />
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>
