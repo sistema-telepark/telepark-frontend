@@ -300,6 +300,7 @@ const Nomenclador = () => {
                 name="enfermedad"
                 onChange={detectarCambio}
                 value={!campo.enfermedad ? '' : campo.enfermedad}
+                style={{ marginBottom: '0.5rem' }}
               />
               {type === 'enfermedad' ? (
                 <span>
@@ -410,6 +411,7 @@ const Nomenclador = () => {
                 name="medicamento"
                 onChange={detectarCambio}
                 value={!campo.medicamento ? '' : campo.medicamento}
+                style={{ marginBottom: '0.5rem' }}
               />
               {type === 'medicamento' ? (
                 <span>
@@ -520,6 +522,7 @@ const Nomenclador = () => {
                 name="obrasocial"
                 onChange={detectarCambio}
                 value={!campo.obrasocial ? '' : campo.obrasocial}
+                style={{ marginBottom: '0.5rem' }}
               />
               {type === 'obrasocial' ? (
                 <span>
@@ -554,7 +557,7 @@ const Nomenclador = () => {
               )}
             </div>
             {isSuperuser && (
-              <div className="col-12 col-md-12 col-lg-12 col-xl-12">
+              <div className="col-12 col-md-12 col-lg-12 col-xl-12"> 
                 <label className="form-label">
                   Es Pública
                   <input
@@ -644,6 +647,7 @@ const Nomenclador = () => {
                 aria-label="Nombre del factor global de inasistencias"
                 value={nombreFactorGlobal}
                 onChange={(e) => setNombreFactorGlobal(e.target.value)}
+                style={{ marginBottom: '0.5rem' }}
               />
               {idFactorGlobalEditado !== '' ? (
                 <span>
