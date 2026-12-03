@@ -283,7 +283,7 @@ const Nomenclador = () => {
     <main className="container panel-gris">
       <div className="row">
         <div className="col-12 col-md-12 col-lg-12 col-xl-12">
-          <h2 className="mt-4 text-center">Ingresar Nomencladores</h2>
+          <h2 className="mt-4 text-center">Nomencladores</h2>
           <hr />
         </div>
       </div>

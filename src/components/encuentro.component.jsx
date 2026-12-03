@@ -6,6 +6,8 @@ import { encuentroTallerRepository } from '../services/encuentro-taller.service'
 import { tallerRepository } from '../services/taller.service';
 import { actividadRepository } from '../services/actividad.service';
 import { actividadRealizadaRepository } from '../services/actividad-realizada.service';
+import { factorGlobalRepository } from '../services/factor-global.service';
+import { encuentroFactorGlobalRepository } from '../services/encuentro-factor-global.service';
 import { showToast, showConfirm } from '../services/notification.service';
 import { PlusIcon, PencilIcon, TrashIcon } from './icons/icons-shared';
 import ErrorFallbackInline from './error-boundary/error-fallback-inline.component';
@@ -33,6 +35,14 @@ const Encuentro = () => {
   const [modalInsert, setModalInsert] = useState(false);
   const [modalEdit, setModalEdit] = useState(false);
   const [modalInsertAct, setModalInsertAct] = useState(false);
+  const [modalFactorGlobal, setModalFactorGlobal] = useState(false);
+  const [encuentroFactorGlobalSeleccionado, setEncuentroFactorGlobalSeleccionado] = useState(null);
+  const [factoresGlobales, setFactoresGlobales] = useState([]);
+  const [asociacionesFactorGlobal, setAsociacionesFactorGlobal] = useState([]);
+  const [factorGlobalSeleccionado, setFactorGlobalSeleccionado] = useState(null);
+  const [cargandoFactorGlobal, setCargandoFactorGlobal] = useState(false);
+  const [guardandoFactorGlobal, setGuardandoFactorGlobal] = useState(false);
+  const [errorFactorGlobal, setErrorFactorGlobal] = useState(null);
 
   const [loadError, setLoadError] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -318,6 +328,140 @@ const Encuentro = () => {
     setModalInsertAct(false);
   };
 
+  const showModalFactorGlobal = async (data) => {
+    setEncuentroFactorGlobalSeleccionado(data);
+    setFactoresGlobales([]);
+    setAsociacionesFactorGlobal([]);
+    setFactorGlobalSeleccionado(null);
+    setErrorFactorGlobal(null);
+    setCargandoFactorGlobal(true);
+    setModalFactorGlobal(true);
+
+    const [factoresResp, asociacionesResp] = await Promise.all([
+      factorGlobalRepository.getAll(),
+      encuentroFactorGlobalRepository.getByEncuentro(data.id_encuentro),
+    ]);
+
+    if (factoresResp.success) {
+      const factores = factoresResp.data?.results ?? factoresResp.data ?? [];
+      setFactoresGlobales(Array.isArray(factores) ? factores : []);
+    }
+
+    if (asociacionesResp.success) {
+      const asociaciones = Array.isArray(asociacionesResp.data) ? asociacionesResp.data : [];
+      setAsociacionesFactorGlobal(asociaciones);
+      if (asociaciones.length > 0) {
+        const factorGlobal = asociaciones[0].factor_global;
+        setFactorGlobalSeleccionado(
+          factorGlobal == null || factorGlobal === '' ? null : String(factorGlobal)
+        );
+      }
+    }
+
+    if (!factoresResp.success || !asociacionesResp.success) {
+      const errorCarga =
+        factoresResp.error ||
+        asociacionesResp.error ||
+        'No se pudieron cargar los factores globales.';
+      setErrorFactorGlobal(errorCarga);
+    }
+    setCargandoFactorGlobal(false);
+  };
+
+  const handleModalFactorGlobal = () => {
+    if (guardandoFactorGlobal) return;
+    setModalFactorGlobal(false);
+    setEncuentroFactorGlobalSeleccionado(null);
+    setFactoresGlobales([]);
+    setAsociacionesFactorGlobal([]);
+    setFactorGlobalSeleccionado(null);
+    setErrorFactorGlobal(null);
+  };
+
+  const guardarFactorGlobal = async () => {
+    if (!encuentroFactorGlobalSeleccionado || errorFactorGlobal) return;
+
+    setGuardandoFactorGlobal(true);
+
+    if (factorGlobalSeleccionado === null) {
+      const resultadosEliminacion = await Promise.all(
+        asociacionesFactorGlobal.map((asociacion) =>
+          encuentroFactorGlobalRepository.delete(asociacion.id_encuentro_factor_global)
+        )
+      );
+
+      if (resultadosEliminacion.some((resultado) => !resultado.success)) {
+        const refresco = await encuentroFactorGlobalRepository.getByEncuentro(
+          encuentroFactorGlobalSeleccionado.id_encuentro
+        );
+        if (refresco.success) setAsociacionesFactorGlobal(refresco.data);
+        setGuardandoFactorGlobal(false);
+        return;
+      }
+
+      showToast('success', 'Se ha guardado con éxito');
+      setModalFactorGlobal(false);
+      setEncuentroFactorGlobalSeleccionado(null);
+      setAsociacionesFactorGlobal([]);
+      setFactorGlobalSeleccionado(null);
+      setGuardandoFactorGlobal(false);
+      return;
+    }
+
+    const idFactorGlobal = Number(factorGlobalSeleccionado);
+    const asociacionElegida = asociacionesFactorGlobal.find(
+      (asociacion) => Number(asociacion.factor_global) === idFactorGlobal
+    );
+    const asociacionPrincipal = asociacionElegida || asociacionesFactorGlobal[0];
+
+    let resultadoPrincipal;
+    if (!asociacionPrincipal) {
+      resultadoPrincipal = await encuentroFactorGlobalRepository.create({
+        encuentro: encuentroFactorGlobalSeleccionado.id_encuentro,
+        factor_global: idFactorGlobal,
+      });
+    } else if (Number(asociacionPrincipal.factor_global) !== idFactorGlobal) {
+      resultadoPrincipal = await encuentroFactorGlobalRepository.update(
+        asociacionPrincipal.id_encuentro_factor_global,
+        {
+          encuentro: encuentroFactorGlobalSeleccionado.id_encuentro,
+          factor_global: idFactorGlobal,
+        }
+      );
+    } else {
+      resultadoPrincipal = { success: true };
+    }
+
+    if (resultadoPrincipal.success && asociacionPrincipal) {
+      const asociacionesAdicionales = asociacionesFactorGlobal.filter(
+        (asociacion) =>
+          asociacion.id_encuentro_factor_global !== asociacionPrincipal.id_encuentro_factor_global
+      );
+      const resultadosEliminacion = await Promise.all(
+        asociacionesAdicionales.map((asociacion) =>
+          encuentroFactorGlobalRepository.delete(asociacion.id_encuentro_factor_global)
+        )
+      );
+      if (resultadosEliminacion.some((resultado) => !resultado.success)) {
+        const refresco = await encuentroFactorGlobalRepository.getByEncuentro(
+          encuentroFactorGlobalSeleccionado.id_encuentro
+        );
+        if (refresco.success) setAsociacionesFactorGlobal(refresco.data);
+        setGuardandoFactorGlobal(false);
+        return;
+      }
+    }
+
+    if (resultadoPrincipal.success) {
+      showToast('success', 'Se ha guardado con éxito');
+      setModalFactorGlobal(false);
+      setEncuentroFactorGlobalSeleccionado(null);
+      setAsociacionesFactorGlobal([]);
+      setFactorGlobalSeleccionado(null);
+    }
+    setGuardandoFactorGlobal(false);
+  };
+
   // Agrupa las actividades por taller; el nombre del taller será la clave
   const actividadesPorTaller = actividadesDelTaller.reduce((acc, actividadItem) => {
     const tallerObj = taller.find((tallerItem) => tallerItem.id_taller === actividadItem.taller);
@@ -402,6 +546,16 @@ const Encuentro = () => {
                           className="btn btn-azul"
                           title="Agregar actividades"
                           onClick={() => showModalInsertAct(element)}
+                        >
+                          <PlusIcon />
+                        </button>
+
+                        <button
+                          type="button"
+                          className="btn btn-celeste"
+                          title="Agregar factor global de inasistencias"
+                          aria-label="Agregar factor global de inasistencias"
+                          onClick={() => showModalFactorGlobal(element)}
                         >
                           <PlusIcon />
                         </button>
@@ -657,6 +811,77 @@ const Encuentro = () => {
             onClick={() => guardarActividadesSeleccionadas()}
           >
             Guardar
+          </button>
+        </Modal.Footer>
+      </Modal>
+
+      <Modal show={modalFactorGlobal} scrollable onHide={handleModalFactorGlobal}>
+        <Modal.Header className="justify-content-center">
+          <h4 className="mb-0">Agregar Factor Global de Inasistencias</h4>
+        </Modal.Header>
+        <Modal.Body>
+          <div>
+            <label className="control-label">Encuentro</label>
+            <div className="control-label">
+              {encuentroFactorGlobalSeleccionado
+                ? utils.convertirFormatoFecha(encuentroFactorGlobalSeleccionado.fecha)
+                : ''}
+            </div>
+          </div>
+          <br />
+          <Form.Group>
+            <label htmlFor="factorGlobalEncuentro" className="control-label">
+              Factor global
+            </label>
+            {cargandoFactorGlobal ? (
+              <div role="status">Cargando factores globales...</div>
+            ) : (
+              <Form.Select
+                id="factorGlobalEncuentro"
+                value={factorGlobalSeleccionado ?? ''}
+                onChange={(event) =>
+                  setFactorGlobalSeleccionado(event.target.value === '' ? null : event.target.value)
+                }
+                disabled={Boolean(errorFactorGlobal)}
+              >
+                <option value="">Ninguno</option>
+                {factoresGlobales.map((factor) => (
+                  <option key={factor.id_factor_global} value={String(factor.id_factor_global)}>
+                    {factor.nombre}
+                  </option>
+                ))}
+              </Form.Select>
+            )}
+          </Form.Group>
+          {!cargandoFactorGlobal && errorFactorGlobal && (
+            <div className="text-danger mt-2" role="alert">
+              {errorFactorGlobal}
+            </div>
+          )}
+          {!cargandoFactorGlobal && !errorFactorGlobal && factoresGlobales.length === 0 && (
+            <div className="text-muted mt-2">No hay factores globales cargados.</div>
+          )}
+        </Modal.Body>
+        <Modal.Footer className="justify-content-center">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={handleModalFactorGlobal}
+            disabled={guardandoFactorGlobal}
+          >
+            Salir
+          </button>
+          <button
+            type="button"
+            className="btn btn-verde ms-3"
+            onClick={guardarFactorGlobal}
+            disabled={
+              cargandoFactorGlobal ||
+              Boolean(errorFactorGlobal) ||
+              guardandoFactorGlobal
+            }
+          >
+            {guardandoFactorGlobal ? 'Guardando...' : 'Guardar'}
           </button>
         </Modal.Footer>
       </Modal>
