@@ -128,9 +128,9 @@ const Sidebar = () => {
         <li className={current_url === '/type-events' ? 'active' : ''}>
           <a href="./type-events">
             <TableIcon />
-            <span className="links_name">Tipos de evento</span>
+            <span className="links_name">Tipos de Eventos</span>
           </a>
-          <span className="tooltip">Tipos de evento</span>
+          <span className="tooltip">Tipos de Eventos</span>
         </li>
 
         <li className={current_url === '/events' ? 'active' : ''}>
